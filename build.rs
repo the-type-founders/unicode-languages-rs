@@ -8,6 +8,7 @@ struct Language {
     name: Option<String>,
     script: String,
     ranges: Vec<[u32; 2]>,
+    capitalized_ranges: Vec<[u32; 2]>,
 }
 
 const DATA: &str = include_str!("vendor/cldr/data.json");
@@ -27,14 +28,10 @@ fn main() {
                 .iter()
                 .map(|[start, end]| (end - start) as usize)
                 .sum::<usize>();
-            let ranges = language
-                .ranges
-                .into_iter()
-                .map(|[start, end]| format!("[{start},{}]", end - 1))
-                .collect::<Vec<_>>()
-                .join(",");
+            let ranges = write(language.ranges);
+            let capitalized_ranges = write(language.capitalized_ranges);
             format!(
-                "({:?}, {:?}, {:?}, {total}, &[{ranges}])",
+                "({:?}, {:?}, {:?}, {total}, &[{ranges}], &[{capitalized_ranges}])",
                 language.code, language.name, language.script,
             )
         })
@@ -42,6 +39,14 @@ fn main() {
         .join(",");
     ok!(write!(
         file,
-        "const DATA: &[(&str, Option<&str>, &str, usize, &[[u32; 2]])] = &[{data}];",
+        "const DATA: &[(&str, Option<&str>, &str, usize, &[[u32; 2]], &[[u32; 2]])] = &[{data}];",
     ));
+}
+
+fn write(ranges: Vec<[u32; 2]>) -> String {
+    ranges
+        .into_iter()
+        .map(|[start, end]| format!("[{start},{}]", end - 1))
+        .collect::<Vec<_>>()
+        .join(",")
 }

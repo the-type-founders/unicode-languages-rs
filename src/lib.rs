@@ -41,7 +41,7 @@ impl Context {
     {
         let mut counts = vec![0; DATA.len()];
         for [start, end] in codepoints {
-            for (count, (.., ranges)) in counts.iter_mut().zip(DATA) {
+            for (count, (.., ranges, _)) in counts.iter_mut().zip(DATA) {
                 // The ranges are sorted and do not overlap; skip those lying before.
                 let index = ranges.partition_point(|[_, upper]| *upper < start);
                 for [lower, upper] in ranges[index..].iter().cloned() {
@@ -55,10 +55,10 @@ impl Context {
         }
         DATA.iter()
             .zip(counts)
-            .filter(|((.., total, _), count)| {
+            .filter(|((.., total, _, _), count)| {
                 *count > 0 && *count as f64 / *total as f64 >= threshold
             })
-            .map(|(&(code, name, script, total, _), count)| Language {
+            .map(|(&(code, name, script, total, _, _), count)| Language {
                 code,
                 name,
                 script,
@@ -72,9 +72,34 @@ impl Context {
     ///
     /// The languages are sorted by code, and the count of each one equals its total. Each range is
     /// closed, containing both the first and the last codepoint, as in detection. The ranges are
-    /// sorted and do not overlap.
+    /// sorted and do not overlap. They are what the detection goes by, which has the letters in
+    /// lowercase only.
     pub fn iter(&self) -> impl Iterator<Item = (Language, &'static [[u32; 2]])> + use<> {
-        DATA.iter().map(|&(code, name, script, total, ranges)| {
+        DATA.iter().map(|&(code, name, script, total, ranges, _)| {
+            let language = Language {
+                code,
+                name,
+                script,
+                count: total,
+                total,
+            };
+            (language, ranges)
+        })
+    }
+
+    /// Iterate over all languages along with the ranges of their Unicode codepoints capitalized.
+    ///
+    /// It is the same as [`Context::iter`] except for the ranges also having the uppercase and
+    /// titlecase forms of the letters, and the count and the total of each language are given
+    /// accordingly.
+    pub fn iter_capitalized(
+        &self,
+    ) -> impl Iterator<Item = (Language, &'static [[u32; 2]])> + use<> {
+        DATA.iter().map(|&(code, name, script, _, _, ranges)| {
+            let total = ranges
+                .iter()
+                .map(|[start, end]| (end - start + 1) as usize)
+                .sum();
             let language = Language {
                 code,
                 name,

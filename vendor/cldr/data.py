@@ -25,6 +25,11 @@ SETS = "characters/exemplarCharacters"
 # The number of hexadecimal digits following an escape character.
 ESCAPES = {"u": 4, "U": 8}
 
+# The uppercase forms that the default case mapping does not give. The sharp S
+# has one of its own apart from the two letters, and the dotless I tells that
+# the dotted one keeps its dot.
+UPPERCASE = {0x00DF: 0x1E9E, 0x0131: 0x0130}
+
 
 def read(name):
     with urlopen(f"{ROOT}/{name}") as response:
@@ -66,6 +71,17 @@ def parse(value):
     if sequence:
         raise ValueError(f"found an unterminated sequence: {value}")
     return codepoints
+
+
+def capitalize(codepoints):
+    result = set(codepoints)
+    for codepoint in codepoints:
+        character = chr(codepoint)
+        # The titlecase form differs from the uppercase one for the digraphs.
+        result.update(map(ord, character.upper() + character.title()))
+        if codepoint in UPPERCASE:
+            result.add(UPPERCASE[codepoint])
+    return result
 
 
 def merge(codepoints):
@@ -128,7 +144,9 @@ for locale, root in roots.items():
             # The name of the language alone is used when the locale has none.
             "name": names.get(locale) or names.get(language),
             "script": script,
+            # The main set has the letters in lowercase only.
             "ranges": merge(codepoints),
+            "capitalized_ranges": merge(capitalize(codepoints)),
         }
     )
 data.sort(key=lambda language: language["code"])

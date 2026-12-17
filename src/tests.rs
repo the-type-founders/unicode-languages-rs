@@ -96,6 +96,79 @@ fn iter() {
 }
 
 #[test]
+fn iter_capitalized() {
+    let context = Context::default();
+    let languages = context.iter_capitalized().collect::<Vec<_>>();
+    assert_eq!(languages.len(), 1913);
+
+    let find = |code: &str| ok!(languages.iter().find(|(language, _)| language.code == code));
+    let (language, ranges) = find("en");
+    assert_eq!((language.count, language.total), (52, 52));
+    assert_eq!(ranges, &[[0x41, 0x5a], [0x61, 0x7a]]);
+    // The sharp S comes with its own uppercase form.
+    let (language, ranges) = find("de");
+    assert_eq!((language.count, language.total), (60, 60));
+    assert_eq!(
+        ranges,
+        &[
+            [0x41, 0x5a],
+            [0x61, 0x7a],
+            [0xc4, 0xc4],
+            [0xd6, 0xd6],
+            [0xdc, 0xdc],
+            [0xdf, 0xdf],
+            [0xe4, 0xe4],
+            [0xf6, 0xf6],
+            [0xfc, 0xfc],
+            [0x1e9e, 0x1e9e],
+        ],
+    );
+    let has = |ranges: &[[u32; 2]], value: u32| {
+        ranges
+            .iter()
+            .any(|[start, end]| (*start..=*end).contains(&value))
+    };
+    // The dotless I brings the dotted one in uppercase.
+    let (_, ranges) = find("tr");
+    assert!(
+        [0x49, 0x69, 0x130, 0x131]
+            .iter()
+            .all(|value| has(ranges, *value))
+    );
+    assert!(!has(find("en").1, 0x130));
+    // The digraphs have a titlecase form.
+    assert!(languages.iter().all(|(_, ranges)| {
+        [
+            (0x1c6, 0x1c5),
+            (0x1c9, 0x1c8),
+            (0x1cc, 0x1cb),
+            (0x1f3, 0x1f2),
+        ]
+        .iter()
+        .all(|(lower, title)| !has(ranges, *lower) || has(ranges, *title))
+    }));
+
+    // The ranges contain those of the detection, and the two coincide when there is no case.
+    let mut caseless = 0;
+    for ((language, ranges), (other, capitalized)) in context.iter().zip(languages.iter()) {
+        assert_eq!(language.code, other.code);
+        assert!(capitalized.windows(2).all(|pair| pair[0][1] < pair[1][0]));
+        assert!(language.total <= other.total);
+        assert!(
+            ranges
+                .iter()
+                .all(|[start, end]| (*start..=*end).all(|value| has(capitalized, value)))
+        );
+        caseless += (ranges == *capitalized) as usize;
+    }
+    assert_eq!(caseless, 270);
+    assert_eq!(
+        find("ja").1,
+        ok!(context.iter().find(|(language, _)| language.code == "ja")).1
+    );
+}
+
+#[test]
 fn order() {
     let languages = Context::default().detect([[0x61, 0x7a]], 0.5);
     assert!(languages.len() > 1);
