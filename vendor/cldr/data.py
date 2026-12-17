@@ -25,6 +25,9 @@ SETS = "characters/exemplarCharacters"
 # The number of hexadecimal digits following an escape character.
 ESCAPES = {"u": 4, "U": 8}
 
+# The characters that are ignored in a set unless escaped.
+WHITESPACE = "\t\n\v\f\r \x85\u200e\u200f\u2028\u2029"
+
 # The uppercase forms that the default case mapping does not give. The sharp S
 # has one of its own apart from the two letters, and the dotless I tells that
 # the dotted one keeps its dot.
@@ -47,7 +50,8 @@ def parse(value):
     while index < len(value):
         character = value[index]
         index += 1
-        if character.isspace():
+        # A no-break space, as opposed to these, is a member.
+        if character in WHITESPACE:
             continue
         # A string in braces is a sequence, and each of its characters counts.
         if character == "{" and not sequence:
@@ -82,6 +86,23 @@ def capitalize(codepoints):
         if codepoint in UPPERCASE:
             result.add(UPPERCASE[codepoint])
     return result
+
+
+def inherit(locale, kind):
+    # A locale without a set of its own inherits one from its parent, which is
+    # the locale without its last part and eventually the root.
+    while True:
+        sets = [
+            element.text
+            for element in roots[locale].findall(SETS)
+            if element.get("type") == kind
+        ]
+        codepoints = set().union(*map(parse, sets))
+        if codepoints or locale == "root":
+            return codepoints
+        locale = locale.rpartition("_")[0]
+        if locale not in roots:
+            locale = "root"
 
 
 def merge(codepoints):
@@ -121,14 +142,14 @@ names = {
     if element.get("alt") is None
 }
 
-data = []
+languages = []
 for locale, root in roots.items():
     # The main set, as opposed to the auxiliary one and such, has no type.
     sets = [
         element.text for element in root.findall(SETS) if element.get("type") is None
     ]
     codepoints = set().union(*map(parse, sets))
-    # A locale without a set of its own inherits one and adds nothing.
+    # A locale without a main set of its own inherits one and adds nothing.
     if not codepoints:
         continue
     language, script, region, variant = split(locale)
@@ -138,7 +159,7 @@ for locale, root in roots.items():
     if not script:
         candidates = [f"{language}_{region}", language] if region else [language]
         script = split(next(likely[key] for key in candidates if key in likely))[1]
-    data.append(
+    languages.append(
         {
             "code": code,
             # The name of the language alone is used when the locale has none.
@@ -147,8 +168,15 @@ for locale, root in roots.items():
             # The main set has the letters in lowercase only.
             "ranges": merge(codepoints),
             "capitalized_ranges": merge(capitalize(codepoints)),
+            "punctuation_ranges": merge(inherit(locale, "punctuation")),
+            "number_ranges": merge(inherit(locale, "numbers")),
         }
     )
-data.sort(key=lambda language: language["code"])
+languages.sort(key=lambda language: language["code"])
+data = {
+    "languages": languages,
+    # The whitespace is the same for all languages.
+    "whitespace_ranges": merge(map(ord, WHITESPACE)),
+}
 json.dump(data, sys.stdout, ensure_ascii=False, indent=2)
 sys.stdout.write("\n")
