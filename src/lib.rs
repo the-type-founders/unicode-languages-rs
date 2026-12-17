@@ -43,13 +43,13 @@ impl Context {
         for [start, end] in codepoints {
             for (count, (.., ranges)) in counts.iter_mut().zip(DATA) {
                 // The ranges are sorted and do not overlap; skip those lying before.
-                let index = ranges.partition_point(|(_, upper)| *upper <= start);
-                for (lower, upper) in ranges[index..].iter().cloned() {
+                let index = ranges.partition_point(|[_, upper]| *upper < start);
+                for [lower, upper] in ranges[index..].iter().cloned() {
                     // The rest lies beyond.
                     if end < lower {
                         break;
                     }
-                    *count += ((end + 1).min(upper) - start.max(lower)) as usize;
+                    *count += (end.min(upper) - start.max(lower) + 1) as usize;
                 }
             }
         }
@@ -66,5 +66,23 @@ impl Context {
                 total,
             })
             .collect::<Vec<_>>()
+    }
+
+    /// Iterate over all languages along with the ranges of their Unicode codepoints.
+    ///
+    /// The languages are sorted by code, and the count of each one equals its total. Each range is
+    /// closed, containing both the first and the last codepoint, as in detection. The ranges are
+    /// sorted and do not overlap.
+    pub fn iter(&self) -> impl Iterator<Item = (Language, &'static [[u32; 2]])> + use<> {
+        DATA.iter().map(|&(code, name, script, total, ranges)| {
+            let language = Language {
+                code,
+                name,
+                script,
+                count: total,
+                total,
+            };
+            (language, ranges)
+        })
     }
 }
