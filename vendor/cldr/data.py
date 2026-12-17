@@ -167,7 +167,7 @@ for locale, root in roots.items():
             "script": script,
             # The main set has the letters in lowercase only.
             "ranges": merge(codepoints),
-            "capitalized_ranges": merge(capitalize(codepoints)),
+            "letter_ranges": merge(capitalize(codepoints)),
             "punctuation_ranges": merge(inherit(locale, "punctuation")),
             "number_ranges": merge(inherit(locale, "numbers")),
         }

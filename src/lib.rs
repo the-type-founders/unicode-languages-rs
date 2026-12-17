@@ -17,7 +17,7 @@ struct Record {
     // The total number of codepoints in the ranges.
     total: usize,
     ranges: &'static [[u32; 2]],
-    capitalized_ranges: &'static [[u32; 2]],
+    letter_ranges: &'static [[u32; 2]],
     number_ranges: &'static [[u32; 2]],
     punctuation_ranges: &'static [[u32; 2]],
 }
@@ -87,7 +87,7 @@ impl Context {
     /// and the last codepoint, as in detection. The ranges are sorted and do not overlap. The
     /// detection goes by the letters in lowercase only.
     pub fn iter_letters(&self) -> impl Iterator<Item = (Language, &'static [[u32; 2]])> + use<> {
-        iterate(|record| record.capitalized_ranges)
+        iterate(|record| record.letter_ranges)
     }
 
     /// Iterate over all languages along with the ranges of the Unicode codepoints of their

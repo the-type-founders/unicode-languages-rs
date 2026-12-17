@@ -14,7 +14,7 @@ struct Language {
     name: Option<String>,
     script: String,
     ranges: Vec<[u32; 2]>,
-    capitalized_ranges: Vec<[u32; 2]>,
+    letter_ranges: Vec<[u32; 2]>,
     number_ranges: Vec<[u32; 2]>,
     punctuation_ranges: Vec<[u32; 2]>,
 }
@@ -39,12 +39,12 @@ fn main() {
                 .sum::<usize>();
             format!(
                 "Record {{ code: {:?}, name: {:?}, script: {:?}, total: {total}, ranges: &[{}], \
-                 capitalized_ranges: &[{}], number_ranges: &[{}], punctuation_ranges: &[{}] }}",
+                 letter_ranges: &[{}], number_ranges: &[{}], punctuation_ranges: &[{}] }}",
                 language.code,
                 language.name,
                 language.script,
                 write(language.ranges),
-                write(language.capitalized_ranges),
+                write(language.letter_ranges),
                 write(language.number_ranges),
                 write(language.punctuation_ranges),
             )
